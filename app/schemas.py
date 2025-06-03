@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Dict, List, Literal, Annotated, Optional
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator, StringConstraints, Field, ValidationInfo
+from uuid import UUID
 
 class UserBase(BaseModel):
     username: Annotated[str, StringConstraints(max_length=50)] | None = None
@@ -32,7 +33,7 @@ class UserUpdate(BaseModel):
     password: Optional[str] = None
 
 class UserOut(BaseModel):
-    id: int
+    id: UUID  
     username: str | None
     email: EmailStr
 
