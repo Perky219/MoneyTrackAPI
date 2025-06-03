@@ -53,7 +53,7 @@ class IncomeOut(BaseModel):
     amount: float
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 class IncomeCreate(FinancialRecordBase):
     pass
@@ -83,7 +83,7 @@ class FinancialRecordOut(BaseModel):
     category: str
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 # ===== Goal Schemas =====
 class GoalBase(BaseModel):

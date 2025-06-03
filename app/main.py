@@ -8,11 +8,12 @@ from . import models, crud, database, schemas
 import base64
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.middleware.cors import CORSMiddleware
+from .config import settings
 
 # Configuración de seguridad
-SECRET_KEY = "super-secret-key"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30 * 24 * 60
+SECRET_KEY = settings.SECRET_KEY
+ALGORITHM = settings.ALGORITHM
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
 
 app = FastAPI()
 
@@ -42,10 +43,9 @@ def get_db():
     finally:
         db.close()
 
-# Dependencia para obtener el usuario actual (ahora con cookies)
+# Dependencia para obtener el usuario actual
 async def get_current_user(request: Request, db: Session = Depends(get_db)):
     token = request.cookies.get("access_token")
-    print(f"Token from cookie: {token}")  # Debug
     
     if not token:
         raise HTTPException(status_code=401, detail="Cookie no encontrada")
