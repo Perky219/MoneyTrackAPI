@@ -45,8 +45,6 @@ class FinancialRecordBase(BaseModel):
     amount: Annotated[float, Field(ge=0)]
     user_id: int
 
-
-
 class IncomeOut(BaseModel):
     date: datetime
     user_id: int

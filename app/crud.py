@@ -91,7 +91,7 @@ def update_user_profile(db: Session, user: models.Users, updated_user: schemas.U
     
     # Actualizar email (manejo especial para EmailStr)
     if updated_user.email is not None:
-        email_str = str(updated_user.email)  # Convertir EmailStr a str
+        email_str = str(updated_user.email)
         if isinstance(email_str, str) and len(email_str) <= 50:
             user.email = email_str
         else:
