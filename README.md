@@ -34,12 +34,12 @@ Para aislar las dependencias del proyecto, se recomienda crear un entorno virtua
 ## Instalación de Dependencias
 Con el entorno virtual activado, las dependencias del proyecto se pueden instalar mediante el archivo `requirements.txt`. Sigue estos pasos:
 
-### Revisar el contenido de `backend/requirements.txt`
+### Revisar el contenido de `requirements.txt`
 
 ### Instalar las dependencias
 Ejecuta el siguiente comando en la terminal:
 ```bash
-pip install -r backend/requirements.txt
+pip install -r requirements.txt
 ```
 Esto descargará e instalará todas las dependencias necesarias para el desarrollo del proyecto.
 
