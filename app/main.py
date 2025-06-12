@@ -20,7 +20,10 @@ app = FastAPI()
 # Configuración de CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],  # Para el frontend
+    allow_origins=[
+        "http://localhost:5173",
+        "https://localhost:3000",
+        ],  # Para el frontend
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -69,8 +72,23 @@ async def get_current_user(request: Request, db: Session = Depends(get_db)):
 
 # ===== Rutas de Autenticación =====
 @app.post("/register", response_model=schemas.UserOut)
-def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
-    return crud.register_user(db, user)
+def register(user: schemas.UserCreate, response: Response, db: Session = Depends(get_db)):
+    new_user = crud.register_user(db, user)
+    expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    token = create_access_token(
+        {"sub": str(new_user.id)},
+        expires
+    )
+    response.set_cookie(
+        "access_token",
+        f"Bearer {token}",
+        httponly=True,
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        secure=False,
+        samesite="lax",
+        path="/"
+    )
+    return new_user
 
 @app.post("/login")
 def login(
@@ -191,7 +209,7 @@ def historical_data(
     return crud.get_historical_data(db, current_user.id, request)
 
 # ===== Rutas de Metas Financieras =====
-@app.post("/goals/{goal_type}", response_model=schemas.GoalOut)
+@app.post("/goals/{goal_type}", response_model=schemas.GoalOut, status_code=status.HTTP_200_OK)
 def set_goal(
     goal_type: str, 
     goal: schemas.GoalBase, 
@@ -200,7 +218,22 @@ def set_goal(
 ):
     if goal_type not in ['expense', 'saving', 'investment']:
         raise HTTPException(status_code=400, detail="Tipo de meta no válido")
-    return crud.set_financial_goal(db, goal, current_user.id, goal_type)
+    
+    db_goal = crud.set_financial_goal(db, goal, current_user.id, goal_type)
+    if db_goal is None:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return db_goal
+
+@app.delete("/goals/{goal_type}", status_code=204)
+def delete_goal_endpoint(
+    goal_type: str, 
+    current_user: models.Users = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if goal_type not in ["expense", "saving", "investment"]:
+        raise HTTPException(status_code=400, detail="Tipo de meta no válido")
+    crud.delete_financial_goal(db, current_user.id, goal_type)
+    return Response(status_code=204)
 
 @app.get("/goals", response_model=List[schemas.GoalOut])
 def get_goals(
@@ -242,3 +275,73 @@ def create_access_token(data: dict, expires_delta: timedelta):
         expire = datetime.utcnow() + timedelta(minutes=15)
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+# ===== Ruta de otros métodos =====
+@app.put("/expenses/{expense_id}", response_model=schemas.FinancialRecordOut)
+def edit_expense(
+    expense_id: int,
+    payload: schemas.ExpenseCreate,
+    current_user: models.Users = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    updated = {
+        "date":     payload.date,
+        "amount":   payload.amount,
+        "category": payload.category,
+    }
+    return crud.update_financial_record(db, 'expenses', expense_id, updated, current_user.id)
+
+@app.delete("/expenses/{expense_id}", status_code=204)
+def delete_expense(
+    expense_id: int,
+    current_user: models.Users = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    crud.delete_financial_record(db, 'expenses', expense_id, current_user.id)
+    return Response(status_code=204)
+
+@app.put("/savings/{saving_id}", response_model=schemas.FinancialRecordOut)
+def edit_saving(
+    saving_id: int,
+    payload: schemas.SavingCreate,
+    current_user: models.Users = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    updated = {
+        "date":     payload.date,
+        "amount":   payload.amount,
+        "category": payload.category,
+    }
+    return crud.update_financial_record(db, 'savings', saving_id, updated, current_user.id)
+
+@app.delete("/savings/{saving_id}", status_code=204)
+def delete_saving(
+    saving_id: int,
+    current_user: models.Users = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    crud.delete_financial_record(db, 'savings', saving_id, current_user.id)
+    return Response(status_code=204)
+
+@app.put("/investments/{investment_id}", response_model=schemas.FinancialRecordOut)
+def edit_investment(
+    investment_id: int,
+    payload: schemas.InvestmentCreate,
+    current_user: models.Users = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    updated = {
+        "date":     payload.date,
+        "amount":   payload.amount,
+        "category": payload.category,
+    }
+    return crud.update_financial_record(db, 'investments', investment_id, updated, current_user.id)
+
+@app.delete("/investments/{investment_id}", status_code=204)
+def delete_investment(
+    investment_id: int,
+    current_user: models.Users = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    crud.delete_financial_record(db, 'investments', investment_id, current_user.id)
+    return Response(status_code=204)

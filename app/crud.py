@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 from sqlalchemy import func
 from .config import settings
+from sqlalchemy.exc import SQLAlchemyError
 
 # Configuración de seguridad
 SECRET_KEY = settings.SECRET_KEY
@@ -193,26 +194,50 @@ def get_financial_records(db: Session, user_id: int, record_type: str,
 # ===== Goals Methods =====
 def set_financial_goal(db: Session, goal: schemas.GoalBase, user_id: int, goal_type: str):
     """Establece o actualiza una meta financiera"""
+    now = goal.date or datetime.utcnow()
+    year, month = now.year, now.month
+
     existing_goal = db.query(models.Goals).filter(
         models.Goals.user_id == user_id,
-        models.Goals.date == goal.date,
-        models.Goals.type == goal_type
+        models.Goals.type == goal_type,
+        extract('year', models.Goals.date) == year,
+        extract('month', models.Goals.date) == month
     ).first()
-    
-    if existing_goal:
-        existing_goal.value = goal.value
-        db_goal = existing_goal
-    else:
-        goal_data = goal.model_dump()
-        goal_data['type'] = goal_type
-        goal_data['user_id'] = user_id
 
-        db_goal = models.Goals(**goal_data)
-        db.add(db_goal)
+    if goal.value <= 0:
+        if existing_goal:
+            db.delete(existing_goal)
+            db.commit()
+        return None
     
+    try:
+        if existing_goal:
+            existing_goal.date = now
+            existing_goal.value = goal.value
+            db_goal = existing_goal
+        else:
+            db_goal = models.Goals(
+                user_id=user_id,
+                type=goal_type,
+                value=goal.value,
+                date=now
+            )
+            db.add(db_goal)
+        
+        db.commit()
+        db.refresh(db_goal)
+        return db_goal
+    
+    except SQLAlchemyError as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Error guardando la meta")
+    
+def delete_financial_goal(db: Session, user_id: int, goal_type: str):
+    """Elimina una meta financiera específica"""
+    db.query(models.Goals) \
+        .filter(models.Goals.user_id == user_id, models.Goals.type == goal_type) \
+        .delete(synchronize_session=False)
     db.commit()
-    db.refresh(db_goal)
-    return db_goal
 
 
 def get_goals(db: Session, user_id: int, 
@@ -494,3 +519,49 @@ def import_csv_data(db: Session, user_id: int, import_request: schemas.CSVImport
 
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Error procesando CSV: {str(e)}")
+
+# ===== Other Methods =====
+def update_financial_record(
+    db: Session,
+    record_type: str,
+    record_id: int,
+    data: dict,
+    user_id: int
+):
+    """Actualiza un registro de Gasto/Ahorro/Inversión por su id."""
+    model_map = {
+        'expenses':   models.Expenses,
+        'savings':    models.Savings,
+        'investments': models.Investments,
+    }
+    Model = model_map.get(record_type)
+    if not Model:
+        raise HTTPException(status_code=400, detail="Tipo no válido")
+    obj = db.query(Model).filter_by(id=record_id, user_id=user_id).first()
+    if not obj:
+        raise HTTPException(status_code=404, detail="Registro no encontrado")
+    for key, val in data.items():
+        setattr(obj, key, val)
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+def delete_financial_record(
+    db: Session,
+    record_type: str,
+    record_id: int,
+    user_id: int
+):
+    """Elimina un registro de Gasto/Ahorro/Inversión por su id."""
+    model_map = {
+        'expenses':   models.Expenses,
+        'savings':    models.Savings,
+        'investments': models.Investments,
+    }
+    Model = model_map.get(record_type)
+    if not Model:
+        raise HTTPException(status_code=400, detail="Tipo no válido")
+    deleted = db.query(Model).filter_by(id=record_id, user_id=user_id).delete()
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Registro no encontrado")
+    db.commit()

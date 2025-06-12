@@ -33,7 +33,7 @@ class UserUpdate(BaseModel):
     password: Optional[str] = None
 
 class UserOut(BaseModel):
-    id: UUID  
+    id: int  
     username: str | None
     email: EmailStr
 
@@ -44,7 +44,6 @@ class UserOut(BaseModel):
 class FinancialRecordBase(BaseModel):
     date: datetime
     amount: Annotated[float, Field(ge=0)]
-    user_id: int
 
 class IncomeOut(BaseModel):
     date: datetime
@@ -76,8 +75,8 @@ class InvestmentCreate(FinancialRecordBase):
     ]
 
 class FinancialRecordOut(BaseModel):
+    id: int
     date: datetime
-    user_id: int
     amount: float
     category: str
 
