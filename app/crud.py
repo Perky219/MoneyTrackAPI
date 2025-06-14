@@ -131,6 +131,21 @@ def add_expense(db: Session, expense: schemas.ExpenseCreate, user_id: int):
 # ===== Financial Records Methods =====
 def add_income(db: Session, income: schemas.IncomeCreate, user_id: int):
     """Agrega un nuevo registro de ingreso"""
+    year, month = income.date.year, income.date.month
+
+    existing = db.query(models.Income).filter(
+        models.Income.user_id == user_id,
+        extract('year', models.Income.date) == year,
+        extract('month', models.Income.date) == month
+    ).first()
+
+    if existing:
+        existing.date = income.date
+        existing.amount = income.amount
+        db.commit()
+        db.refresh(existing)
+        return existing
+
     db_income = models.Income(
         date=income.date,
         user_id=user_id,

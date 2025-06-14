@@ -29,8 +29,9 @@ class Goals(Base):
 
 class Income(Base):
     __tablename__ = 'Income'
-    date = Column(DateTime, primary_key=True, default=func.now())
-    user_id = Column(Integer, ForeignKey('Users.id'), primary_key=True)
+    id = Column(Integer, primary_key=True, index=True)
+    date = Column(DateTime, default=func.now(), nullable=False)
+    user_id = Column(Integer, ForeignKey('Users.id'), nullable=False)
     amount = Column(Numeric(10, 2), nullable=False)
     
     __table_args__ = (
