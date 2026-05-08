@@ -17,20 +17,20 @@ ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
 
 app = FastAPI()
 
-# Configuración de CORS
+# SessionMiddleware primero (quedará inner) para que CORSMiddleware sea el más externo
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=SECRET_KEY,
+    session_cookie="session_token"
+)
+
+# CORSMiddleware al último = más externo = procesa todas las peticiones primero
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.FRONTEND_URL],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-)
-
-# Middleware para sesiones
-app.add_middleware(
-    SessionMiddleware,
-    secret_key=SECRET_KEY,
-    session_cookie="session_token"
 )
 
 models.Base.metadata.create_all(bind=database.engine)
