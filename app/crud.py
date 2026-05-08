@@ -321,24 +321,24 @@ def get_monthly_summary(db: Session, user_id: int, year: int, month: int):
     investments_by_category = {i.category: i.total for i in investments_query}
     total_investments = sum(investments_by_category.values()) if investments_by_category else 0
     
-    # Obtener metas actuales
-    current_month = datetime(year, month, 1)
+    # Meta más reciente guardada en cualquier día del mes actual o antes
+    next_month = datetime(year + 1, 1, 1) if month == 12 else datetime(year, month + 1, 1)
     expense_goal = db.query(models.Goals.value).filter(
         models.Goals.user_id == user_id,
         models.Goals.type == 'expense',
-        models.Goals.date <= current_month
+        models.Goals.date < next_month
     ).order_by(models.Goals.date.desc()).first()
-    
+
     saving_goal = db.query(models.Goals.value).filter(
         models.Goals.user_id == user_id,
         models.Goals.type == 'saving',
-        models.Goals.date <= current_month
+        models.Goals.date < next_month
     ).order_by(models.Goals.date.desc()).first()
-    
+
     investment_goal = db.query(models.Goals.value).filter(
         models.Goals.user_id == user_id,
         models.Goals.type == 'investment',
-        models.Goals.date <= current_month
+        models.Goals.date < next_month
     ).order_by(models.Goals.date.desc()).first()
     
     return schemas.MonthlySummary(
