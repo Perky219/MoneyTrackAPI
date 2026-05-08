@@ -341,19 +341,14 @@ def get_monthly_summary(db: Session, user_id: int, year: int, month: int):
         models.Goals.date <= current_month
     ).order_by(models.Goals.date.desc()).first()
     
-    # Calcular porcentajes de cumplimiento
-    expense_percentage = (total_expenses / income * 100) if income > 0 else 0
-    saving_percentage = (total_savings / income * 100) if income > 0 else 0
-    investment_percentage = (total_investments / income * 100) if income > 0 else 0
-    
     return schemas.MonthlySummary(
         total_income=income,
         total_expenses=total_expenses,
         total_savings=total_savings,
         total_investments=total_investments,
-        expense_goal_percentage=expense_percentage,
-        saving_goal_percentage=saving_percentage,
-        investment_goal_percentage=investment_percentage,
+        expense_goal_percentage=expense_goal[0] if expense_goal else 0,
+        saving_goal_percentage=saving_goal[0] if saving_goal else 0,
+        investment_goal_percentage=investment_goal[0] if investment_goal else 0,
         expense_by_category=expenses_by_category,
         saving_by_category=savings_by_category,
         investment_by_category=investments_by_category
